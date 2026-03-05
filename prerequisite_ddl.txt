@@ -1,0 +1,167 @@
+i. Introduction
+
+=================================================
+Milestone 3 (DDL, DML, and link URL dataset)
+
+Name  : Fernando Namora
+Batch : RMT-051
+
+This note is built to list link URL dataset, write down syntax SQL for DDL table_m3, and syntax DML for insert data into table_m3, in Milestone 3 project.
+=================================================
+
+---------------------------------------------------------------------------
+
+ii. Link URL and syntax
+
+# 1. Link URL dataset: 
+- https://www.kaggle.com/datasets/umuttuygurr/e-commerce-customer-behavior-and-sales-analysis-tr?select=ecommerce_customer_behavior_dataset_v2.csv
+
+> Note: use "_v2" file instead of another file without it.
+
+---
+
+
+# 2. Syntax DDL for creation `table_m3` in PostgreSQL (PostgreSQL that running inside container Docker compose): 
+
+Below SQL syntax is running with the python code alongwith syntax for DML (insert dataset) into `table_m3` that created by this step.
+
+```sql
+-- query for DDL
+CREATE TABLE IF NOT EXISTS table_m3 (
+    -- since original raw data still have multicase, we will use double quote
+    "Order_ID" VARCHAR(30) NOT NULL PRIMARY KEY, -- order id should not missing
+    "Customer_ID" VARCHAR(20) NOT NULL, -- customer id should not missing
+    "Date" DATE NOT NULL, -- date should not missing
+    "Age" INTEGER, 
+    "Gender" VARCHAR(10),
+    "City" VARCHAR(30),
+    "Product_Category" VARCHAR(20),
+    "Unit_Price" NUMERIC,
+    "Quantity" INTEGER,
+    "Discount_Amount" NUMERIC,
+    "Total_Amount" NUMERIC, 
+    "Payment_Method" VARCHAR(20),
+    "Device_Type" VARCHAR(10), 
+    "Session_Duration_Minutes" INTEGER,
+    "Pages_Viewed" INTEGER,
+    "Is_Returning_Customer" BOOLEAN,
+    "Delivery_Time_Days" INTEGER,
+    "Customer_Rating" INTEGER
+)
+```
+
+---
+
+
+# 3. Syntax DML to insert dataset (raw dataset is CSV file) into `table_m3` (table in PostgreSQL inside container Docker compose): 
+
+Below python code that consists 2 part that will be run on terminal:
+- Execute SQL DDL query to create `table_m3` in PostgreSQL
+- Copy data from raw data CSV file, to insert into `table_m3` in PostgreSQL
+
+```py 
+'''
+Note: This python program only able to be run when the Airflow container already made. 
+Kindly run after Airflow + PostgreSQL container is already running.
+
+This python program is for initialization process for Milestone 3 before main DAG runs:
+    1. Create Table in Postgresql with file './initial/create_trendyee_orders_table.sql'
+    2. Load Data from './initial/<data_name>_raw.csv' to Postgresql inside Airflow
+
+After this process, the main process in DAG file 'P2M3_fernando_namora_DAG.py' will be processed
+'''
+
+import psycopg2
+
+# database configuration (postgres inside docker)
+db_params = {
+    'POSTGRES_USER' : 'airflow',
+    'POSTGRES_PASSWORD' : 'airflow',
+    'POSTGRES_DB' : 'airflow',
+    'POSTGRES_HOST' : 'localhost',
+    'POSTGRES_PORT' : 5434
+} 
+
+
+# define function to execute create table sql file
+def create_table_from_sql(path='./initial'):
+    '''
+    This function is to execute file `create_trendyee_orders_table.sql` in directory './initial/'
+    to create table (DDL step) before DAG.
+
+    Args:
+        path : the path where sql file to create table located, by default in './initial/'
+    
+    Return: (none)
+        The table defined in the sql file is created in the database.
+    '''
+    
+    # create connection with psycopg2
+    conn = psycopg2.connect(
+        user=db_params['POSTGRES_USER'],
+        password=db_params['POSTGRES_PASSWORD'],
+        host=db_params['POSTGRES_HOST'],
+        port=db_params['POSTGRES_PORT'],
+        database=db_params['POSTGRES_DB']
+    )
+    cur = conn.cursor()
+
+    # open file sql
+    with open(f'{path}/create_trendyee_orders_table.sql', 'r') as file:
+        sql_script = file.read()
+
+    # execute sql script with psycopg2 connection
+    cur.execute(sql_script)
+    conn.commit()
+    cur.close()
+    conn.close()
+    
+    print('Table successfully created.')
+
+
+# define function to load the CSV raw data into postgresql AFTER table in postgresql created
+def load_to_postgre(data_name='P2M3_fernando_namora_data', location='./initial/', table_name='table_m3'):
+    '''
+    This function is for load the raw data CSV into postgresql (DML step) in airflow database. 
+    No cleaning process here, just load the data to PostgreSQL as initialization process before DAG.
+
+    Args:
+        data_name   : raw data name, by default have the name "P2M3_fernando_namora_data_raw.csv", 
+                      so by default defined "P2M3_fernando_namora_data" to be added with "_raw.csv"
+        location    : raw data file location, by default it is located in directory ./initial/
+        table_name  : table name when loaded into postgresql, kindly use the same table name 
+                      that created in postgresql, by default is named 'table_m3'
+    Return: (none)
+        The data is loaded into postgresql table <table_name>
+    '''
+
+    # create connection with psycopg2
+    conn = psycopg2.connect(
+        user=db_params['POSTGRES_USER'],
+        password=db_params['POSTGRES_PASSWORD'],
+        host=db_params['POSTGRES_HOST'],
+        port=db_params['POSTGRES_PORT'],
+        database=db_params['POSTGRES_DB']
+    )
+    cur = conn.cursor()
+
+    # copy from file path <location> with <data_name>
+    file_path = f'{location}{data_name}_raw.csv'
+    
+    # such file loaded into <table_name>
+    with open(file_path, 'r') as file:
+        next(file) # skip row header
+        cur.copy_from(file, table_name, sep=',')
+
+    conn.commit()
+    cur.close()
+    conn.close()
+    
+    print('Data successfully loaded into PostgreSQL.')
+
+
+# main runner
+if __name__ == '__main__':
+    create_table_from_sql()
+    load_to_postgre()
+```

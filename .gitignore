@@ -1,0 +1,9 @@
+.env
+dags/
+data/
+logs/
+plugins/
+postgres_namora/
+gx/
+order_dataset_validation_jan2023_mar2024.html
+.venv

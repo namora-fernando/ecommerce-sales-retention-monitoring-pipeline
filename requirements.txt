@@ -1,0 +1,6 @@
+great_expectations==0.18.22
+psycopg2==2.9.10
+sqlalchemy==1.4.54
+elasticsearch==7.13.4
+pandas
+datetime
